@@ -66,6 +66,7 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
   );
   const [noVideoDuration, setNoVideoDuration] = useState(12);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [styleSearch, setStyleSearch] = useState("");
   const [styleCategory, setStyleCategory] = useState<string>("Semua");
 
@@ -82,9 +83,31 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
 
   function handleVideoUpload(file: File | undefined) {
     if (!file) return;
+    if (!file.type.startsWith("video/") && !/\.(mp4|mov|webm|m4v|mkv)$/i.test(file.name)) {
+      setStatusNotice("Format file harus berupa video (MP4, MOV, atau WebM).");
+      return;
+    }
+
     const url = URL.createObjectURL(file);
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+
+    // Set video source IMMEDIATELY so PreviewStage loads & decodes right away
+    setVideoSource(file, url, { width: 1080, height: 1920, duration: 10 });
+    updateTimeline(
+      (prev) => ({
+        ...prev,
+        mode: "talking_head",
+      }),
+      false
+    );
+    setStatusNotice(
+      `Video "${file.name}" (${sizeMb} MB) dimuat! Klik "Susun Otomatis dengan AI" atau tekan Play.`
+    );
+
+    // Probe metadata in background for exact aspect ratio & duration
     const probe = document.createElement("video");
     probe.preload = "metadata";
+    probe.muted = true;
     probe.src = url;
     probe.onloadedmetadata = () => {
       const w = probe.videoWidth || 1080;
@@ -106,9 +129,15 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
         false
       );
       setStatusNotice(
-        `Video siap (${w}×${h} • ${dur.toFixed(1)} dtk). Klik "Susun Otomatis dengan AI"!`
+        `Video siap (${w}×${h} • ${dur.toFixed(1)} dtk • ${sizeMb} MB). Klik "Susun Otomatis dengan AI"!`
       );
     };
+    probe.onerror = () => {
+      setStatusNotice(
+        `Video "${file.name}" (${sizeMb} MB) diunggah, namun codec browser mungkin tidak mendukung preview format ini. Disarankan MP4 (H.264).`
+      );
+    };
+    probe.load();
   }
 
   async function runAutoMotionTalkingHead() {
@@ -125,7 +154,11 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
       try {
         audioBlob = await extractAudioWavFromVideo(videoFile);
       } catch {
-        audioBlob = videoFile;
+        // If audio decoding fails & file is small enough (<4MB), send raw file; otherwise send tiny silent wav fallback
+        audioBlob =
+          videoFile.size <= 3_800_000
+            ? videoFile
+            : new Blob([new Uint8Array(44)], { type: "audio/wav" });
       }
 
       setProcessingState(true, "AI mendengarkan & mentranskrip kata-per-kata...", 45);
@@ -138,7 +171,17 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
         method: "POST",
         body: formData,
       });
-      const trData = await trRes.json();
+      const trText = await trRes.text();
+      let trData: { words?: typeof timeline.words; cuts?: typeof timeline.cuts; error?: string } = {};
+      try {
+        trData = JSON.parse(trText);
+      } catch {
+        throw new Error(
+          trRes.status === 413
+            ? "Ukuran audio terlalu besar (>4.5 MB). Kompres video ke 720p lalu coba lagi."
+            : "Server transkripsi mengembalikan respons tidak valid."
+        );
+      }
       if (!trRes.ok) throw new Error(trData.error || "Transkripsi gagal.");
 
       setProcessingState(
@@ -324,20 +367,39 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
 
             {timeline.mode === "talking_head" ? (
               <>
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-rose-500/40 bg-zinc-50 p-6 text-center transition hover:border-rose-500 hover:bg-rose-500/5 dark:bg-[#09090b]">
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragging(false);
+                    handleVideoUpload(e.dataTransfer.files?.[0]);
+                  }}
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition ${
+                    isDragging
+                      ? "border-rose-500 bg-rose-500/15"
+                      : "border-rose-500/40 bg-zinc-50 hover:border-rose-500 hover:bg-rose-500/5 dark:bg-[#09090b]"
+                  }`}
+                >
                   <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400">
                     <Upload className="h-5 w-5" />
                   </div>
-                  <span className="text-sm font-bold text-zinc-900 dark:text-white">
-                    {videoFile ? videoFile.name : "Tarik & lepas video mentah di sini"}
+                  <span className="max-w-full truncate text-sm font-bold text-zinc-900 dark:text-white">
+                    {videoFile ? videoFile.name : "Tarik & lepas atau klik pilih video mentah"}
                   </span>
                   <span className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
                     Paling lancar: MP4/MOV 720p/1080p 30fps (≤ 30 MB di HP, ≤ 80 MB di laptop)
                   </span>
                   <input
                     type="file"
-                    accept="video/*"
+                    accept="video/*,.mp4,.mov,.webm"
                     className="hidden"
+                    onClick={(e) => {
+                      e.currentTarget.value = "";
+                    }}
                     onChange={(e) => handleVideoUpload(e.target.files?.[0])}
                   />
                 </label>

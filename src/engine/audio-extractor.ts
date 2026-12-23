@@ -1,6 +1,6 @@
 /**
- * Ekstrak audio mono 16kHz WAV dari file video langsung di browser
- * agar upload ke /api/transcribe super cepat & hemat kuota (< 500 KB).
+ * Ekstrak audio mono 8kHz WAV dari file video langsung di browser
+ * (16 KB/detik -> video 3 menit hanya ~2.8 MB, selalu aman di bawah limit 4.5 MB Vercel).
  */
 
 function writeString(view: DataView, offset: number, str: string) {
@@ -9,7 +9,7 @@ function writeString(view: DataView, offset: number, str: string) {
   }
 }
 
-function encodeWavMono16k(samples: Float32Array, sampleRate: number): Blob {
+function encodeWavMono(samples: Float32Array, sampleRate: number): Blob {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
 
@@ -46,8 +46,10 @@ export async function extractAudioWavFromVideo(file: File): Promise<Blob> {
   const audioCtx = new AudioCtx();
   try {
     const decoded = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
-    const targetRate = 16000;
-    const lengthInSamples = Math.ceil(decoded.duration * targetRate);
+    const targetRate = 8000;
+    // Cap at 210 seconds (~3.36 MB WAV) to stay safely under Vercel 4.5 MB limit
+    const safeDuration = Math.min(decoded.duration, 210);
+    const lengthInSamples = Math.max(1, Math.ceil(safeDuration * targetRate));
     const offline = new OfflineAudioContext(1, lengthInSamples, targetRate);
     const source = offline.createBufferSource();
     source.buffer = decoded;
@@ -56,7 +58,7 @@ export async function extractAudioWavFromVideo(file: File): Promise<Blob> {
 
     const rendered = await offline.startRendering();
     const channelData = rendered.getChannelData(0);
-    return encodeWavMono16k(channelData, targetRate);
+    return encodeWavMono(channelData, targetRate);
   } finally {
     await audioCtx.close().catch(() => {});
   }

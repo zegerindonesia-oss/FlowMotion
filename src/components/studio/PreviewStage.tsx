@@ -236,13 +236,39 @@ export function PreviewStage({ videoRef, brollImagesRef }: PreviewStageProps) {
         </button>
       </div>
 
-      {/* Hidden source video element */}
+      {/* Offscreen source video element (avoid display:none so browser decodes frames immediately) */}
       <video
         ref={videoRef}
         src={videoUrl || undefined}
         playsInline
+        preload="auto"
         crossOrigin="anonymous"
-        className="hidden"
+        onLoadedMetadata={(e) => {
+          const v = e.currentTarget;
+          const w = v.videoWidth || 1080;
+          const h = v.videoHeight || 1920;
+          const dur =
+            Number.isFinite(v.duration) && v.duration > 0 ? Math.max(1, v.duration) : 10;
+          const detectedAspect =
+            w > h * 1.15 ? "16:9" : Math.abs(w - h) < 120 ? "1:1" : "9:16";
+          const st = useStudioStore.getState();
+          st.updateTimeline(
+            (prev) => ({
+              ...prev,
+              aspectRatio: detectedAspect,
+              duration: dur,
+            }),
+            false
+          );
+          if (v.readyState >= 1 && v.currentTime === 0 && dur > 0.1) {
+            try {
+              v.currentTime = 0.05;
+            } catch {
+              // ignore
+            }
+          }
+        }}
+        className="pointer-events-none fixed -left-[9999px] top-0 h-px w-px opacity-0"
       />
 
       {/* Canvas Preview Container */}
