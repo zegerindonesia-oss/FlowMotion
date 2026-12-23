@@ -37,7 +37,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Prompt gambar wajib diisi." }, { status: 400 });
     }
 
-    const geminiKey = process.env.GEMINI_API_KEY;
+    const userGeminiKey = req.headers.get("x-user-gemini-key")?.trim() || "";
+    const geminiKey = userGeminiKey || process.env.GEMINI_API_KEY;
+    const usedByok = Boolean(userGeminiKey);
     if (!geminiKey) {
       return NextResponse.json({
         provider: "demo-svg",
@@ -64,6 +66,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({
             provider: "gemini-2.5-flash-image",
             demoMode: false,
+            usedByok,
             imageUrl: `data:${mime};base64,${part.inlineData.data}`,
           });
         }

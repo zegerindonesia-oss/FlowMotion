@@ -89,8 +89,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const groqKey = process.env.GROQ_API_KEY;
-    const geminiKey = process.env.GEMINI_API_KEY;
+    const userGroqKey = req.headers.get("x-user-groq-key")?.trim() || "";
+    const userGeminiKey = req.headers.get("x-user-gemini-key")?.trim() || "";
+    const groqKey = userGroqKey || process.env.GROQ_API_KEY;
+    const geminiKey = userGeminiKey || process.env.GEMINI_API_KEY;
+    const usedByok = Boolean(userGroqKey || userGeminiKey);
 
     // 1. Primary: Groq Whisper (word-level timestamps, super fast & cheap)
     if (groqKey) {
@@ -124,6 +127,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           provider: "groq-whisper",
           demoMode: false,
+          usedByok: Boolean(userGroqKey),
           text: data.text || words.map((w) => w.text).join(" "),
           words,
           cuts,
@@ -177,6 +181,7 @@ Pastikan semua timestamp berurutan dan tidak melebihi ${durationRaw.toFixed(1)} 
         return NextResponse.json({
           provider: "gemini-audio",
           demoMode: false,
+          usedByok,
           text: parsed.text || words.map((w) => w.text).join(" "),
           words,
           cuts,

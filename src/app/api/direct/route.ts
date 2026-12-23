@@ -213,7 +213,9 @@ function buildSmartFallbackTimeline(body: DirectRequestBody): Partial<FlowMotion
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as DirectRequestBody;
-    const geminiKey = process.env.GEMINI_API_KEY;
+    const userGeminiKey = req.headers.get("x-user-gemini-key")?.trim() || "";
+    const geminiKey = userGeminiKey || process.env.GEMINI_API_KEY;
+    const usedByok = Boolean(userGeminiKey);
 
     if (!geminiKey) {
       const fallback = buildSmartFallbackTimeline(body);
@@ -279,6 +281,7 @@ Kembalikan HANYA JSON valid dengan struktur:
       return NextResponse.json({
         provider: "gemini-2.5-flash",
         demoMode: false,
+        usedByok,
         plan: {
           duration: parsed.duration || body.duration || 15,
           noVideoScenes: scenes,
@@ -338,6 +341,7 @@ Kembalikan HANYA JSON valid:
     return NextResponse.json({
       provider: "gemini-2.5-flash",
       demoMode: false,
+      usedByok,
       plan: {
         giantTexts: parsed.giantTexts || [],
         zooms: parsed.zooms || [],

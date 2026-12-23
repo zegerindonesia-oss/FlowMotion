@@ -5,6 +5,7 @@ import {
   Crown,
   Download,
   Film,
+  KeyRound,
   Play,
   Redo2,
   Sparkles,
@@ -16,9 +17,15 @@ import { useStudioStore } from "@/store/studio.store";
 
 interface StudioHeaderProps {
   onOpenRender: () => void;
+  onOpenByok: () => void;
+  byokActive: boolean;
 }
 
-export function StudioHeader({ onOpenRender }: StudioHeaderProps) {
+export function StudioHeader({
+  onOpenRender,
+  onOpenByok,
+  byokActive,
+}: StudioHeaderProps) {
   const { account, timeline, setMode, undo, redo, past, future } = useStudioStore();
 
   return (
@@ -87,6 +94,23 @@ export function StudioHeader({ onOpenRender }: StudioHeaderProps) {
               <Redo2 className="h-4 w-4" />
             </button>
           </div>
+
+          {/* BYOK API Key Button */}
+          <button
+            type="button"
+            onClick={onOpenByok}
+            title="Masukkan API Key Gemini / Groq pribadi (0 kredit)"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition active:scale-95 ${
+              byokActive
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : "border-zinc-200 bg-white text-zinc-700 hover:border-rose-500/40 dark:border-white/10 dark:bg-[#111114] dark:text-zinc-300"
+            }`}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">
+              {byokActive ? "BYOK Aktif" : "API Key"}
+            </span>
+          </button>
 
           {/* Account & Credits Pill */}
           <Link

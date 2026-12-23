@@ -20,6 +20,7 @@ import {
 import { extractAudioWavFromVideo } from "@/engine/audio-extractor";
 import { STYLE_CATEGORIES, STYLE_PRESETS } from "@/engine/styles.presets";
 import { AspectRatio, BRollEvent, StyleId } from "@/engine/timeline.types";
+import { getByokHeaders } from "@/lib/byok";
 import { CREDIT_COSTS } from "@/lib/credits";
 import { EditorTab, useStudioStore } from "@/store/studio.store";
 
@@ -169,6 +170,7 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
 
       const trRes = await fetch("/api/transcribe", {
         method: "POST",
+        headers: getByokHeaders(),
         body: formData,
       });
       const trText = await trRes.text();
@@ -192,7 +194,10 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
 
       const dirRes = await fetch("/api/direct", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getByokHeaders(),
+        },
         body: JSON.stringify({
           mode: "talking_head",
           styleId: timeline.styleId,
@@ -219,13 +224,17 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
         sfx: plan.sfx || [],
       }));
 
-      deductLocalCredits(CREDIT_COSTS.transcribe + CREDIT_COSTS.direct);
+      if (!dirData.usedByok) {
+        deductLocalCredits(CREDIT_COSTS.transcribe + CREDIT_COSTS.direct);
+      }
 
       setProcessingState(false, "", 100);
       setStatusNotice(
-        dirData.demoMode
-          ? "Motion siap (Mode Demo Lokal — isi GEMINI_API_KEY & GROQ_API_KEY di .env.local untuk AI penuh)."
-          : "Motion graphics otomatis selesai disusun! Tekan Play untuk preview."
+        dirData.usedByok
+          ? "Motion graphics selesai disusun dengan API Key pribadi kamu (0 kredit terpotong)!"
+          : dirData.demoMode
+            ? "Motion siap (Mode Demo — masukkan API Key Gemini gratis di tombol 'API Key' pojok kanan atas untuk AI penuh)."
+            : "Motion graphics otomatis selesai disusun! Tekan Play untuk preview."
       );
     } catch (err) {
       setProcessingState(false, "", 0);
@@ -241,7 +250,10 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
     try {
       const res = await fetch("/api/direct", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getByokHeaders(),
+        },
         body: JSON.stringify({
           mode: "no_video",
           styleId: timeline.styleId,
@@ -264,12 +276,16 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
         sfx: plan.sfx || [],
       }));
 
-      deductLocalCredits(CREDIT_COSTS.direct);
+      if (!data.usedByok) {
+        deductLocalCredits(CREDIT_COSTS.direct);
+      }
       setProcessingState(false, "", 100);
       setStatusNotice(
-        data.demoMode
-          ? "Storyboard Motion Graphics siap (Mode Demo Lokal)! Tekan Play untuk melihat animasinya."
-          : "Motion Graphics dari teks selesai disusun oleh Gemini! Tekan Play untuk preview."
+        data.usedByok
+          ? "Motion Graphics selesai dibuat dengan API Key pribadi kamu (0 kredit terpotong)!"
+          : data.demoMode
+            ? "Storyboard Motion Graphics siap (Mode Demo — klik tombol 'API Key' di atas untuk memakai Gemini gratis pribadi)."
+            : "Motion Graphics dari teks selesai disusun oleh Gemini! Tekan Play untuk preview."
       );
     } catch (err) {
       setProcessingState(false, "", 0);
@@ -282,7 +298,10 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
     try {
       const res = await fetch("/api/broll", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getByokHeaders(),
+        },
         body: JSON.stringify({ prompt: broll.prompt, title: broll.title }),
       });
       const data = await res.json();
@@ -290,7 +309,9 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
       if (data.imageUrl) {
         onRegisterBRollImage(broll.id, data.imageUrl);
         updateBRoll(broll.id, { imageUrl: data.imageUrl, status: "ready" });
-        deductLocalCredits(CREDIT_COSTS.broll);
+        if (!data.usedByok) {
+          deductLocalCredits(CREDIT_COSTS.broll);
+        }
       }
     } catch {
       updateBRoll(broll.id, { status: "error" });

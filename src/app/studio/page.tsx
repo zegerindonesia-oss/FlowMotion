@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ByokModal } from "@/components/studio/ByokModal";
 import { InspectorPanel } from "@/components/studio/InspectorPanel";
 import { MultiTrackTimeline } from "@/components/studio/MultiTrackTimeline";
 import { PreviewStage } from "@/components/studio/PreviewStage";
 import { RenderModal } from "@/components/studio/RenderModal";
 import { StudioHeader } from "@/components/studio/StudioHeader";
+import { hasActiveByok } from "@/lib/byok";
 import { useStudioStore } from "@/store/studio.store";
 
 export default function StudioPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const brollImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const [renderOpen, setRenderOpen] = useState(false);
+  const [byokOpen, setByokOpen] = useState(false);
+  const [byokActive, setByokActive] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   const { hydrateAccount } = useStudioStore();
@@ -19,6 +23,7 @@ export default function StudioPage() {
   useEffect(() => {
     setMounted(true);
     hydrateAccount();
+    setByokActive(hasActiveByok());
   }, [hydrateAccount]);
 
   function handleRegisterBRollImage(id: string, url: string) {
@@ -30,7 +35,11 @@ export default function StudioPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#fafafa] text-zinc-950 transition-colors dark:bg-[#09090b] dark:text-zinc-50">
-      <StudioHeader onOpenRender={() => setRenderOpen(true)} />
+      <StudioHeader
+        onOpenRender={() => setRenderOpen(true)}
+        onOpenByok={() => setByokOpen(true)}
+        byokActive={byokActive}
+      />
 
       <main className="mx-auto grid w-full max-w-[1600px] flex-1 gap-4 p-3 sm:p-5 lg:grid-cols-12">
         {/* Left & Center: Live Stage + 8-Track Timeline */}
@@ -57,6 +66,12 @@ export default function StudioPage() {
         onClose={() => setRenderOpen(false)}
         videoRef={videoRef}
         brollImagesRef={brollImagesRef}
+      />
+
+      <ByokModal
+        open={byokOpen}
+        onClose={() => setByokOpen(false)}
+        onChanged={() => setByokActive(hasActiveByok())}
       />
     </div>
   );
