@@ -18,7 +18,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { extractAudioWavFromVideo } from "@/engine/audio-extractor";
-import { STYLE_PRESETS } from "@/engine/styles.presets";
+import { STYLE_CATEGORIES, STYLE_PRESETS } from "@/engine/styles.presets";
 import { AspectRatio, BRollEvent, StyleId } from "@/engine/timeline.types";
 import { CREDIT_COSTS } from "@/lib/credits";
 import { EditorTab, useStudioStore } from "@/store/studio.store";
@@ -66,6 +66,19 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
   );
   const [noVideoDuration, setNoVideoDuration] = useState(12);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [styleSearch, setStyleSearch] = useState("");
+  const [styleCategory, setStyleCategory] = useState<string>("Semua");
+
+  const filteredStudioStyles = STYLE_PRESETS.filter((s) => {
+    const matchCat = styleCategory === "Semua" || s.category === styleCategory;
+    const q = styleSearch.trim().toLowerCase();
+    const matchQ =
+      !q ||
+      s.name.toLowerCase().includes(q) ||
+      s.category.toLowerCase().includes(q) ||
+      s.tagline.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
 
   function handleVideoUpload(file: File | undefined) {
     if (!file) return;
@@ -747,11 +760,45 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
           </div>
         )}
 
-        {/* TAB 5: GAYA (5 Commercial Presets) */}
+        {/* TAB 5: GAYA (99 Filterable Commercial Presets) */}
         {activeTab === "gaya" && (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {STYLE_PRESETS.map((style) => {
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold text-zinc-700 dark:text-zinc-200">
+                  99 Gaya Video ({filteredStudioStyles.length} tampil)
+                </span>
+                <span className="font-mono text-[10px] text-rose-500">
+                  Klik untuk ganti
+                </span>
+              </div>
+              <input
+                type="text"
+                value={styleSearch}
+                onChange={(e) => setStyleSearch(e.target.value)}
+                placeholder="Cari gaya (misal: Parfum, Pedas, Viral, SaaS)..."
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 outline-none focus:border-rose-500 dark:border-white/10 dark:bg-[#09090b] dark:text-white"
+              />
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {STYLE_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setStyleCategory(cat)}
+                    className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                      styleCategory === cat
+                        ? "border-rose-500 bg-red-gradient text-white"
+                        : "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-white/10 dark:bg-[#09090b] dark:text-zinc-400"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid max-h-[390px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              {filteredStudioStyles.map((style) => {
                 const selected = timeline.styleId === style.id;
                 const locked = style.isPro && account.plan === "free";
                 return (
@@ -761,31 +808,29 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
                     onClick={() => handleSelectStyle(style.id, style.isPro)}
                     className={`overflow-hidden rounded-2xl border text-left transition ${
                       selected
-                        ? "border-orange-500 ring-2 ring-orange-500/30"
-                        : "border-white/10 hover:border-white/25"
+                        ? "border-rose-500 ring-2 ring-rose-500/30"
+                        : "border-zinc-200 hover:border-rose-500/40 dark:border-white/10 dark:hover:border-white/25"
                     }`}
                   >
                     <div
-                      className="flex h-20 flex-col justify-between p-3"
+                      className="flex h-16 flex-col justify-between p-2.5"
                       style={{ background: style.previewGradient }}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="rounded bg-black/50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
-                          {locked ? (
-                            <span className="inline-flex items-center gap-1 text-amber-300">
-                              <Lock className="h-2.5 w-2.5" /> PRO
-                            </span>
-                          ) : selected ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-300">
-                              <Check className="h-2.5 w-2.5" /> AKTIF
-                            </span>
-                          ) : (
-                            "SIAP"
-                          )}
-                        </span>
-                      </div>
+                      <span className="w-fit rounded bg-black/50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                        {locked ? (
+                          <span className="inline-flex items-center gap-1 text-rose-300">
+                            <Lock className="h-2.5 w-2.5" /> LIFETIME
+                          </span>
+                        ) : selected ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-300">
+                            <Check className="h-2.5 w-2.5" /> AKTIF
+                          </span>
+                        ) : (
+                          "SIAP"
+                        )}
+                      </span>
                       <p
-                        className="text-base font-extrabold"
+                        className="truncate text-sm font-extrabold"
                         style={{
                           fontFamily: style.giantFontFamily,
                           color: style.accentColor,
@@ -794,8 +839,10 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
                         {style.name}
                       </p>
                     </div>
-                    <div className="bg-[#0b0b0e] p-2.5">
-                      <p className="text-[11px] text-zinc-400">{style.tagline}</p>
+                    <div className="bg-zinc-50 p-2 dark:bg-[#09090b]">
+                      <p className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {style.tagline}
+                      </p>
                     </div>
                   </button>
                 );
@@ -805,9 +852,9 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
             {account.plan === "free" && (
               <Link
                 href="/login"
-                className="block rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-center text-xs font-bold text-orange-300 hover:bg-orange-500/20"
+                className="block rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-center text-xs font-bold text-rose-600 hover:bg-rose-500/20 dark:text-rose-300"
               >
-                Buka semua gaya Pro + hapus watermark → Aktivasi Lisensi
+                Buka semua 99 gaya video (Rp 99rb Lifetime) → Aktivasi Lisensi
               </Link>
             )}
           </div>

@@ -23,18 +23,18 @@ export const DEMO_LICENSE_CODES: Record<
 > = {
   "FLOW-PRO-2026-DEMO": {
     plan: "pro",
-    credits: 150,
-    label: "FlowMotion Pro Lifetime (150 Kredit AI)",
+    credits: 300,
+    label: "FlowMotion Lifetime Access (Rp 99.000 — 99 Gaya Video)",
+  },
+  "FLOW-LIFETIME-99K": {
+    plan: "pro",
+    credits: 300,
+    label: "FlowMotion Lifetime Access (Rp 99.000)",
   },
   "FLOW-PRO-LAUNCH-001": {
     plan: "pro",
-    credits: 150,
-    label: "FlowMotion Pro Launch (150 Kredit AI)",
-  },
-  "FLOW-AGENCY-2026": {
-    plan: "agency",
-    credits: 500,
-    label: "FlowMotion Agency Unlimited (500 Kredit AI)",
+    credits: 300,
+    label: "FlowMotion Lifetime Access (Rp 99.000)",
   },
 };
 

@@ -25,15 +25,15 @@ export async function POST(req: NextRequest) {
     const provider = String(payload.provider || "mayar");
     const externalId = String(payload.order_id || payload.id || `ord-${Date.now()}`);
     const buyerEmail = String(payload.email || payload.customer_email || "");
-    const amountIdr = Number(payload.amount || 199000);
-    const plan = amountIdr >= 450000 ? "agency" : "pro";
-    const creditsGranted = plan === "agency" ? 500 : 150;
+    const amountIdr = Number(payload.amount || 99000);
+    const plan = "pro";
+    const creditsGranted = 300;
 
     if (!buyerEmail) {
       return NextResponse.json({ error: "Email pembeli tidak ditemukan." }, { status: 400 });
     }
 
-    const code = generateLicenseCode(plan === "agency" ? "FLOW-AGY" : "FLOW-PRO");
+    const code = generateLicenseCode("FLOW-PRO");
     const admin = getSupabaseAdmin();
 
     if (admin) {

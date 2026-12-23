@@ -1,11 +1,6 @@
 export type ProjectMode = "talking_head" | "no_video";
 
-export type StyleId =
-  | "editorial-serif"
-  | "y2k-pop"
-  | "galeri-seni"
-  | "pastel-manis"
-  | "jalanan-kinetik";
+export type StyleId = string;
 
 export type AspectRatio = "9:16" | "16:9" | "1:1";
 
@@ -130,6 +125,7 @@ export interface FlowMotionTimeline {
 export interface StylePreset {
   id: StyleId;
   name: string;
+  category: string;
   tagline: string;
   bestFor: string;
   isPro: boolean;
