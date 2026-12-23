@@ -26,13 +26,28 @@ export interface ExportOptions {
 }
 
 function seekVideo(video: HTMLVideoElement, time: number): Promise<void> {
+  if (
+    video.readyState < 1 ||
+    !Number.isFinite(video.duration) ||
+    video.duration <= 0 ||
+    !Number.isFinite(time)
+  ) {
+    return Promise.resolve();
+  }
+  const safeTime = Math.min(
+    Math.max(0, time),
+    Math.max(0, video.duration - 0.02)
+  );
+  if (Math.abs(video.currentTime - safeTime) < 0.005) {
+    return Promise.resolve();
+  }
   return new Promise((resolve) => {
     const onSeeked = () => {
       video.removeEventListener("seeked", onSeeked);
       resolve();
     };
     video.addEventListener("seeked", onSeeked, { once: true });
-    video.currentTime = Math.min(Math.max(0, time), Math.max(0, video.duration - 0.02));
+    video.currentTime = safeTime;
   });
 }
 

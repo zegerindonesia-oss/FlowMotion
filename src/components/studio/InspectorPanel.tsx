@@ -89,7 +89,9 @@ export function InspectorPanel({ onRegisterBRollImage }: InspectorPanelProps) {
     probe.onloadedmetadata = () => {
       const w = probe.videoWidth || 1080;
       const h = probe.videoHeight || 1920;
-      const dur = Math.max(1, probe.duration || 10);
+      const rawDur = probe.duration;
+      const dur =
+        Number.isFinite(rawDur) && rawDur > 0 ? Math.max(1, rawDur) : 10;
       const detectedAspect: AspectRatio =
         w > h * 1.15 ? "16:9" : Math.abs(w - h) < 120 ? "1:1" : "9:16";
 

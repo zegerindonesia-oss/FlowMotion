@@ -32,14 +32,33 @@ export function PreviewStage({ videoRef, brollImagesRef }: PreviewStageProps) {
 
   const preset = getStylePreset(timeline.styleId);
 
-  // Sync hidden video element when user scrubs while paused
+  // Sync hidden video element safely when user scrubs while paused
   useEffect(() => {
     const vid = videoRef.current;
-    if (!vid || isPlaying || timeline.mode !== "talking_head") return;
-    if (Math.abs(vid.currentTime - currentTime) > 0.06) {
-      vid.currentTime = Math.min(currentTime, Math.max(0, vid.duration - 0.05));
+    if (
+      !vid ||
+      !videoUrl ||
+      isPlaying ||
+      timeline.mode !== "talking_head" ||
+      vid.readyState < 1 ||
+      !Number.isFinite(vid.duration) ||
+      vid.duration <= 0 ||
+      !Number.isFinite(currentTime)
+    ) {
+      return;
     }
-  }, [currentTime, isPlaying, timeline.mode, videoRef]);
+    const safeTarget = Math.min(
+      Math.max(0, currentTime),
+      Math.max(0, vid.duration - 0.05)
+    );
+    if (Number.isFinite(safeTarget) && Math.abs(vid.currentTime - safeTarget) > 0.06) {
+      try {
+        vid.currentTime = safeTarget;
+      } catch {
+        // ignore seek before ready
+      }
+    }
+  }, [currentTime, isPlaying, timeline.mode, videoRef, videoUrl]);
 
   // Playback loop (works for BOTH talking_head video and no_video motion graphics!)
   useEffect(() => {
@@ -55,18 +74,28 @@ export function PreviewStage({ videoRef, brollImagesRef }: PreviewStageProps) {
       let t = state.currentTime;
 
       if (state.isPlaying) {
-        if (state.timeline.mode === "talking_head" && vid && state.videoUrl) {
+        if (
+          state.timeline.mode === "talking_head" &&
+          vid &&
+          state.videoUrl &&
+          vid.readyState >= 1 &&
+          Number.isFinite(vid.duration) &&
+          vid.duration > 0
+        ) {
           if (vid.paused) {
             vid.play().catch(() => {});
           }
-          t = vid.currentTime;
+          t = Number.isFinite(vid.currentTime) ? vid.currentTime : 0;
           // Auto-skip enabled cut segments during playback!
           const activeCut = state.timeline.cuts.find(
             (c) => c.enabled && t >= c.start && t < c.end
           );
-          if (activeCut) {
-            vid.currentTime = activeCut.end + 0.02;
-            t = activeCut.end + 0.02;
+          if (activeCut && Number.isFinite(activeCut.end)) {
+            const jumpTo = Math.min(activeCut.end + 0.02, Math.max(0, vid.duration - 0.05));
+            if (Number.isFinite(jumpTo)) {
+              vid.currentTime = jumpTo;
+              t = jumpTo;
+            }
           }
           if (vid.ended || t >= state.timeline.duration) {
             vid.pause();
@@ -168,7 +197,10 @@ export function PreviewStage({ videoRef, brollImagesRef }: PreviewStageProps) {
         videoRef.current.pause();
         setIsPlaying(false);
       } else {
-        if (currentTime >= timeline.duration - 0.1) {
+        if (
+          currentTime >= timeline.duration - 0.1 &&
+          videoRef.current.readyState >= 1
+        ) {
           videoRef.current.currentTime = 0;
           setCurrentTime(0);
         }
@@ -257,7 +289,13 @@ export function PreviewStage({ videoRef, brollImagesRef }: PreviewStageProps) {
           onClick={() => {
             setIsPlaying(false);
             setCurrentTime(0);
-            if (videoRef.current) videoRef.current.currentTime = 0;
+            if (
+              videoRef.current &&
+              videoRef.current.readyState >= 1 &&
+              Number.isFinite(videoRef.current.duration)
+            ) {
+              videoRef.current.currentTime = 0;
+            }
           }}
           className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
           title="Ulang dari awal"
